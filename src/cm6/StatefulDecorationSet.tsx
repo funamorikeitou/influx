@@ -4,6 +4,7 @@ import { EditorState, Range } from "@codemirror/state";
 import InfluxFile from '../InfluxFile';
 import { influxDecoration } from "./InfluxWidget";
 import { statefulDecorations } from "./helpers";
+import { isEmbeddedEditor } from "./embedded-editor-utils";
 
 
 export class StatefulDecorationSet {
@@ -15,9 +16,15 @@ export class StatefulDecorationSet {
     }
 
     async computeAsyncDecorations(state: EditorState, show: boolean): Promise<DecorationSet | null> {
-        if (!state.field(editorViewField)) return null; // If not yet loaded.
+        const hostView = state.field(editorViewField, false);
+        if (!hostView) return null; // If not yet loaded.
 
-        const { file } = state.field(editorViewField);
+        // Obsidian mounts an editor of its own for the table cell being edited in
+        // Live Preview, and loads this extension into it. Anchoring to that editor's
+        // doc would render the influx inside the cell, so leave it alone.
+        if (isEmbeddedEditor(this.editor, hostView)) return Decoration.none;
+
+        const { file } = hostView;
         if (!file) return null; // If no file is loaded
 
         // Access plugin through global window reference since app.plugins doesn't work in CodeMirror context
